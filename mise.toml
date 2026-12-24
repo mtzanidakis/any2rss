@@ -1,0 +1,68 @@
+[tools]
+go = "1.27.5"
+golangci-lint = "2.16.0"
+# Only used by commitlint.
+node = "24"
+
+[tasks.build]
+description = "Build the any2rss binary"
+env = { CGO_ENABLED = "0" }
+run = 'go build -trimpath -ldflags "-X main.version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)" -o any2rss ./cmd/any2rss'
+
+[tasks.test]
+description = "Run the tests with the race detector"
+run = "go test -race -covermode=atomic ./..."
+
+[tasks."test:cover"]
+description = "Run the tests and require 85% coverage in every internal package"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+go test -race -covermode=atomic -coverprofile=coverage.out ./... | tee coverage.txt
+awk '
+  /\/internal\// && match($0, /coverage: [0-9.]+%/) {
+    pct = substr($0, RSTART + 10, RLENGTH - 11)
+    if (pct + 0 < 85) { print "coverage below 85%: " $0; bad = 1 }
+  }
+  END { exit bad }
+' coverage.txt
+'''
+
+[tasks.lint]
+description = "Run golangci-lint and check that go.mod is tidy"
+run = ["go mod tidy -diff", "golangci-lint run ./..."]
+
+[tasks.vet]
+description = "Run go vet"
+run = "go vet ./..."
+
+[tasks.fmt]
+description = "Format the Go source"
+run = "golangci-lint fmt ./..."
+
+[tasks.tidy]
+description = "Tidy go.mod and go.sum"
+run = "go mod tidy"
+
+[tasks.vuln]
+description = "Look for known vulnerabilities with govulncheck"
+run = "go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./..."
+
+[tasks.commitlint]
+description = "Lint the commits since main and, if set, the PR_TITLE"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+lint() {
+  npx --yes --package @commitlint/cli@21.3.0 --package @commitlint/config-conventional@21.3.0 \
+    commitlint "$@"
+}
+if [[ -n "${PR_TITLE:-}" ]]; then
+  printf '%s\n' "$PR_TITLE" | lint --verbose
+fi
+lint --from "${BASE_SHA:-origin/main}" --to "${HEAD_SHA:-HEAD}" --verbose
+'''
+
+[tasks.ci]
+description = "Run every check that CI runs for the code"
+depends = ["vet", "lint", "test:cover", "vuln", "build"]
