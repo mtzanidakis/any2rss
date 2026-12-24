@@ -1,0 +1,20 @@
+# Copy this file to feeds.yaml. Every option is described in README.md.
+feeds:
+  # Served at /feeds/example-news
+  example-news:
+    type: sitemap
+    title: Example News
+    site: https://news.example.com/
+    url: https://news.example.com/news-sitemap.xml
+    include: "/article/"
+    exclude: "/article/sponsored"
+    limit: 50
+    cache_ttl: 15m
+
+  # Served at /feeds/example-blog
+  example-blog:
+    type: wordpress
+    title: Example Blog
+    site: https://blog.example.com/
+    categories: [politics, economy]
+    exclude_categories: [viral]

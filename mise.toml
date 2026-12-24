@@ -63,6 +63,36 @@ fi
 lint --from "${BASE_SHA:-origin/main}" --to "${HEAD_SHA:-HEAD}" --verbose
 '''
 
+[tasks.container]
+description = "Build the container image and check how it runs"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+image=any2rss:check
+fail() { echo "$1" >&2; exit 1; }
+
+# govulncheck looks at the standard library of the Go version in this file.
+ours=$(go env GOVERSION)
+theirs=go$(sed -n 's/^FROM .*golang:\([0-9.]*\)-.*/\1/p' Dockerfile)
+[[ $(printf '%s\n' "$ours" "$theirs" | sort -V | head -n 1) == "$ours" ]] ||
+  fail "the Dockerfile has $theirs, older than $ours in mise.toml"
+
+docker build --build-arg VERSION=check --tag "$image" .
+id=$(docker run --detach --read-only --cap-drop ALL --health-start-interval 1s \
+  --volume "$PWD/feeds.example.yaml:/config/feeds.yaml:ro" "$image")
+trap 'docker logs "$id"; docker rm --force "$id" >/dev/null' EXIT
+for _ in {1..30}; do
+  status=$(docker inspect --format '{% raw %}{{.State.Status}} {{.State.Health.Status}}{% endraw %}' "$id")
+  case "$status" in
+    "running healthy" | exited*) break ;;
+    *) sleep 1 ;;
+  esac
+done
+[[ $status == "running healthy" ]] || fail "the container is not healthy: $status"
+[[ $(docker exec "$id" id -u) != 0 ]] || fail "the container runs as root"
+docker logs "$id" | grep -q '"version":"check"' || fail "the binary does not have the version of the build"
+'''
+
 [tasks.ci]
 description = "Run every check that CI runs for the code"
 depends = ["vet", "lint", "test:cover", "vuln", "build"]
