@@ -1,0 +1,39 @@
+extends:
+  - "@commitlint/config-conventional"
+# The defaults skip messages such as "Merge ..." and "v1.0.0".
+defaultIgnores: false
+rules:
+  type-enum:
+    - 2
+    - always
+    - - feat
+      - fix
+      - refactor
+      - test
+      - chore
+      - docs
+      - ci
+      - build
+      - perf
+      - style
+  scope-enum:
+    - 2
+    - always
+    - - config
+      - feed
+      - fetch
+      - sitemap
+      - wordpress
+      - server
+      - docker
+      - release
+      - ci
+      - deps
+  header-max-length:
+    - 2
+    - always
+    - 72
+  body-max-line-length:
+    - 2
+    - always
+    - 100

@@ -1,0 +1,20 @@
+# Build artifacts
+/any2rss
+*.exe
+*.test
+*.out
+
+# Coverage
+/coverage.txt
+
+# Local configuration
+/feeds.yaml
+/compose.yaml
+/.env
+/mise.local.toml
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
