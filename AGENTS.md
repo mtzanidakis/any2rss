@@ -33,6 +33,9 @@ mise run commitlint  # commits since origin/main, and $PR_TITLE if set
 - `internal/config`: the environment and the feeds file, with all the validation.
   A new option is one entry in the `fields` table in `feeds.go`.
 - `internal/feed`: the feed that sources produce, and the Atom writer.
+- `internal/fetch`: the shared HTTP client. Its errors have a short `Reason` for
+  the user, and the full message for the log.
+- `internal/source`: one file per source type.
 - `internal/server`: routes and graceful shutdown.
 
 ## Conventions
