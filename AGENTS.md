@@ -29,7 +29,10 @@ mise run commitlint  # commits since origin/main, and $PR_TITLE if set
 
 ## Layout
 
-- `cmd/any2rss`: environment and wiring only.
+- `cmd/any2rss`: wiring only.
+- `internal/config`: the environment and the feeds file, with all the validation.
+  A new option is one entry in the `fields` table in `feeds.go`.
+- `internal/feed`: the feed that sources produce, and the Atom writer.
 - `internal/server`: routes and graceful shutdown.
 
 ## Conventions
