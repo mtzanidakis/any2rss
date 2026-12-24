@@ -35,7 +35,8 @@ mise run commitlint  # commits since origin/main, and $PR_TITLE if set
 - `internal/feed`: the feed that sources produce, and the Atom writer.
 - `internal/fetch`: the shared HTTP client. Its errors have a short `Reason` for
   the user, and the full message for the log.
-- `internal/source`: one file per source type.
+- `internal/source`: one file per source type. A new type is a new file, a case in
+  `New`, and its name and options in `internal/config`.
 - `internal/server`: routes and graceful shutdown.
 
 ## Conventions

@@ -1,19 +1,14 @@
-// Package source reads the entries of a feed from a website. There is one type
-// per kind of website.
 package source
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -36,21 +31,20 @@ type newsItem struct {
 	} `xml:"http://www.google.com/schemas/sitemap-news/0.9 news"`
 }
 
-// Sitemap reads a Google News sitemap.
-type Sitemap struct {
+// sitemap reads a Google News sitemap.
+type sitemap struct {
 	cfg    *config.Feed
 	client *fetch.Client
 	logger *slog.Logger
 }
 
-// NewSitemap returns the source for a feed of type sitemap.
-func NewSitemap(cfg *config.Feed, client *fetch.Client, logger *slog.Logger) *Sitemap {
-	return &Sitemap{cfg: cfg, client: client, logger: logger}
+func newSitemap(cfg *config.Feed, client *fetch.Client, logger *slog.Logger) *sitemap {
+	return &sitemap{cfg: cfg, client: client, logger: logger}
 }
 
 // Entries returns the entries of the sitemap that pass the filters, newest
 // first.
-func (s *Sitemap) Entries(ctx context.Context) ([]feed.Entry, error) {
+func (s *sitemap) Entries(ctx context.Context) ([]feed.Entry, error) {
 	body, err := s.client.Get(ctx, s.cfg.URL)
 	if err != nil {
 		return nil, err
@@ -72,36 +66,15 @@ func (s *Sitemap) Entries(ctx context.Context) ([]feed.Entry, error) {
 			entries = append(entries, entry)
 		}
 	}
-	if skipped > 0 {
-		if skipped == len(items) {
-			return nil, fmt.Errorf("none of the %d items of the sitemap has a link, a news title and a date", skipped)
-		}
-		s.logger.WarnContext(ctx, "skipped items without a link, title or date", "skipped", skipped, "items", len(items))
+	if err := reportSkipped(ctx, s.logger, skipped, len(items)); err != nil {
+		return nil, err
 	}
 
-	slices.SortFunc(entries, func(a, b feed.Entry) int {
-		return cmp.Or(
-			b.Published.Compare(a.Published),
-			strings.Compare(a.Link, b.Link),
-			strings.Compare(a.Title.Value, b.Title.Value),
-		)
-	})
-	entries = uniqueIDs(entries)
+	entries = arrange(entries)
 	return entries[:min(len(entries), s.cfg.Limit)], nil
 }
 
-// uniqueIDs keeps the first entry with each id. An id twice in one feed is not
-// valid Atom.
-func uniqueIDs(entries []feed.Entry) []feed.Entry {
-	seen := make(map[string]bool, len(entries))
-	return slices.DeleteFunc(entries, func(e feed.Entry) bool {
-		dup := seen[e.ID]
-		seen[e.ID] = true
-		return dup
-	})
-}
-
-func (s *Sitemap) wants(link string) bool {
+func (s *sitemap) wants(link string) bool {
 	if s.cfg.Include != nil && !s.cfg.Include.MatchString(link) {
 		return false
 	}
@@ -149,17 +122,12 @@ func parseSitemap(body []byte) ([]newsItem, error) {
 		if err := checkRoot(root.Name); err != nil {
 			return nil, err
 		}
-		var sitemap newsSitemap
-		if err := d.DecodeElement(&sitemap, &root); err != nil {
+		var doc newsSitemap
+		if err := d.DecodeElement(&doc, &root); err != nil {
 			return nil, fmt.Errorf("the sitemap is not valid: %w", shorten(err))
 		}
-		return sitemap.Items, nil
+		return doc.Items, nil
 	}
-}
-
-// shorten limits the message of err, which can quote any part of the response.
-func shorten(err error) error {
-	return fmt.Errorf("%.200s", err.Error())
 }
 
 func checkRoot(name xml.Name) error {
@@ -186,9 +154,4 @@ func parseW3CDate(s string) (time.Time, error) {
 		}
 	}
 	return t, err
-}
-
-func isWebURL(s string) bool {
-	u, err := url.Parse(s)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }

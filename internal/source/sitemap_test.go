@@ -28,7 +28,7 @@ func newsURL(loc, date, title string) string {
 		"<n:publication_date>" + date + "</n:publication_date><n:title>" + title + "</n:title></n:news></url>"
 }
 
-func sitemap(urls ...string) string {
+func sitemapXML(urls ...string) string {
 	return sitemapHead + strings.Join(urls, "\n") + "</urlset>"
 }
 
@@ -61,7 +61,7 @@ func sitemapEntries(t *testing.T, body string, change func(*config.Feed)) (entri
 		change(cfg)
 	}
 	logger, buf := testLogger()
-	entries, err = NewSitemap(cfg, testClient(), logger).Entries(t.Context())
+	entries, err = newSitemap(cfg, testClient(), logger).Entries(t.Context())
 	return entries, buf.String(), err
 }
 
@@ -75,7 +75,7 @@ func links(entries []feed.Entry) []string {
 
 func TestSitemapEntry(t *testing.T) {
 	t.Parallel()
-	body := "\uFEFF" + sitemap(`<url>
+	body := "\uFEFF" + sitemapXML(`<url>
 		<image:image><image:loc>https://news.example.com/cat.jpg</image:loc><image:title>A cat</image:title></image:image>
 		<loc> https://news.example.com/article/1?a=1&amp;b=2 </loc>
 		<image:loc>https://news.example.com/dog.jpg</image:loc>
@@ -112,7 +112,7 @@ func TestSitemapEntry(t *testing.T) {
 func TestSitemapOrderFiltersAndLimit(t *testing.T) {
 	t.Parallel()
 	const base = "https://news.example.com/"
-	body := sitemap(
+	body := sitemapXML(
 		newsURL(base+"article/old", "2026-01-01", "old"),
 		newsURL(base+"article/tie-b", "2026-01-03T12:00Z", "tie b"),
 		newsURL(base+"article/tie-a", "2026-01-03T14:00:00+02:00", "tie a"),
@@ -161,7 +161,7 @@ func TestSitemapOrderFiltersAndLimit(t *testing.T) {
 func TestSitemapKeepsTheNewestOfAURL(t *testing.T) {
 	t.Parallel()
 	const base = "https://news.example.com/"
-	body := sitemap(
+	body := sitemapXML(
 		newsURL(base+"a", "2026-01-02", "first"),
 		newsURL(base+"b", "2026-01-01", "b"),
 		newsURL(base+"a", "2026-01-03", "updated"),
@@ -193,7 +193,7 @@ func TestSitemapSkipsUnusableItems(t *testing.T) {
 		newsURL(base+"bad-date", "yesterday", "bad date"),
 	}
 
-	entries, log, err := sitemapEntries(t, sitemap(append(unusable, newsURL(base+"good", "2026-01-01", "good"))...), nil)
+	entries, log, err := sitemapEntries(t, sitemapXML(append(unusable, newsURL(base+"good", "2026-01-01", "good"))...), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,14 +204,14 @@ func TestSitemapSkipsUnusableItems(t *testing.T) {
 		t.Errorf("log = %q", log)
 	}
 
-	entries, _, err = sitemapEntries(t, sitemap(unusable...), nil)
+	entries, _, err = sitemapEntries(t, sitemapXML(unusable...), nil)
 	if err == nil || !strings.Contains(err.Error(), "none of the 8 items") || entries != nil {
 		t.Errorf("got %v, %v; want an error for only unusable items", entries, err)
 	}
 
 	// A filter that removes the usable items is not an error.
 	onlyOne := func(f *config.Feed) { f.Exclude = regexp.MustCompile("good") }
-	entries, _, err = sitemapEntries(t, sitemap(unusable[0], newsURL(base+"good", "2026-01-01", "good")), onlyOne)
+	entries, _, err = sitemapEntries(t, sitemapXML(unusable[0], newsURL(base+"good", "2026-01-01", "good")), onlyOne)
 	if err != nil || len(entries) != 0 {
 		t.Errorf("got %v, %v; want no entries and no error", entries, err)
 	}
@@ -219,7 +219,7 @@ func TestSitemapSkipsUnusableItems(t *testing.T) {
 
 func TestSitemapPlainHTTPLink(t *testing.T) {
 	t.Parallel()
-	entries, log, err := sitemapEntries(t, sitemap(newsURL("http://news.example.com/a", "2026-01-01", "a")), nil)
+	entries, log, err := sitemapEntries(t, sitemapXML(newsURL("http://news.example.com/a", "2026-01-01", "a")), nil)
 	if err != nil || len(entries) != 1 || log != "" {
 		t.Errorf("got %v, %v, log %q; want one entry", entries, err, log)
 	}
@@ -237,7 +237,7 @@ func TestSitemapErrorIsShort(t *testing.T) {
 
 func TestSitemapWithoutItems(t *testing.T) {
 	t.Parallel()
-	entries, _, err := sitemapEntries(t, sitemap(), nil)
+	entries, _, err := sitemapEntries(t, sitemapXML(), nil)
 	if err != nil || len(entries) != 0 {
 		t.Errorf("got %v, %v; want no entries and no error", entries, err)
 	}
@@ -274,7 +274,7 @@ func TestSitemapFetchError(t *testing.T) {
 	defer srv.Close()
 	logger, _ := testLogger()
 	cfg := &config.Feed{Limit: 50, URL: mustParse(t, srv.URL)}
-	if _, err := NewSitemap(cfg, testClient(), logger).Entries(t.Context()); err == nil || !strings.Contains(err.Error(), "404") {
+	if _, err := newSitemap(cfg, testClient(), logger).Entries(t.Context()); err == nil || !strings.Contains(err.Error(), "404") {
 		t.Errorf("err = %v, want the status", err)
 	}
 }
