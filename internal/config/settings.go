@@ -23,7 +23,7 @@ type Settings struct {
 }
 
 // LoadSettings reads the settings from the environment. The error joins every
-// problem.
+// problem, and the settings without a problem are valid even then.
 func LoadSettings() (Settings, error) {
 	s, err := env.ParseAsWithOptions[Settings](env.Options{
 		Prefix: envPrefix,
@@ -37,7 +37,7 @@ func LoadSettings() (Settings, error) {
 
 	var all env.AggregateError
 	if !errors.As(err, &all) {
-		return Settings{}, fmt.Errorf("read the environment: %w", err)
+		return s, fmt.Errorf("read the environment: %w", err)
 	}
 	errs := make([]error, 0, len(all.Errors))
 	for _, err := range all.Errors {
@@ -50,7 +50,7 @@ func LoadSettings() (Settings, error) {
 		}
 		errs = append(errs, err)
 	}
-	return Settings{}, errors.Join(errs...)
+	return s, errors.Join(errs...)
 }
 
 func parseDuration(s string) (time.Duration, error) {
