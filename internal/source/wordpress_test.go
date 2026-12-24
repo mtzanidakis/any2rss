@@ -100,7 +100,7 @@ func TestWordPressEntry(t *testing.T) {
 	}
 	want := feed.Entry{
 		ID:        "https://blog.example.com/?post_type=post&p=1",
-		Title:     feed.Text{Value: "Cats &#038; <em>dogs</em>", HTML: true},
+		Title:     feed.Text{Value: "Cats & dogs"},
 		Link:      "https://blog.example.com/cats/",
 		Published: time.Date(2026, 5, 4, 21, 30, 0, 0, time.UTC),
 		Updated:   time.Date(2026, 5, 5, 6, 0, 0, 0, time.UTC),
@@ -470,5 +470,32 @@ func TestWordPressConcurrentFetches(t *testing.T) {
 	wg.Wait()
 	if n := len(fake.seen("categories")); n != 1 {
 		t.Errorf("%d category lookups, want 1", n)
+	}
+}
+
+func TestPlainText(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, in, want string }{
+		{"plain", "Cats and dogs", "Cats and dogs"},
+		{"numeric entities", "Cats &#8211; &#8220;dogs&#8221; &#x2026;", "Cats – “dogs” …"},
+		{"named entities", "Cats &amp; dogs&hellip;", "Cats & dogs…"},
+		{"tags", `<em class="a">Cats</em> and <STRONG>dogs</STRONG>, H<sub>2</sub>O`, "Cats and dogs, H2O"},
+		{"line breaks", "Cats<br>and<BR />big<br/>\n dogs", "Cats and big dogs"},
+		{"comments", "Cats <!-- a > b\n-->and<!-- c --> dogs", "Cats and dogs"},
+		// Takes hours if the time is not linear.
+		{"comments without an end", strings.Repeat("<!--<b>", 1<<17), strings.Repeat("<!--", 1<<17)},
+		{"escaped tag is text", "The &lt;em&gt; tag", "The <em> tag"},
+		{"unescaped once", "Write &amp;#8211; here", "Write &#8211; here"},
+		{"less than", "1 < 2 and 3 > 2", "1 < 2 and 3 > 2"},
+		{"space around", " \n&nbsp;<b> Cats </b>\n", "Cats"},
+		{"only markup", `<img src="a.png">`, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := plainText(tt.in); got != tt.want {
+				t.Errorf("plainText(%.80q) = %.80q, want %.80q", tt.in, got, tt.want)
+			}
+		})
 	}
 }
