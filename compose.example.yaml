@@ -1,0 +1,18 @@
+# Copy this file to compose.yaml and set the name of the network that your feed
+# reader is on. No port is published: only that network can reach the service.
+services:
+  any2rss:
+    image: ghcr.io/mtzanidakis/any2rss:latest
+    container_name: any2rss
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./feeds.yaml:/config/feeds.yaml:ro
+    networks: [reader]
+
+networks:
+  reader:
+    name: reader
+    external: true

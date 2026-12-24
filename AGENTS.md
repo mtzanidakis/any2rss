@@ -24,6 +24,7 @@ mise run vet
 mise run vuln        # govulncheck
 mise run fmt         # gofmt and goimports
 mise run tidy
+mise run container   # build the image and check that it gets healthy
 mise run commitlint  # commits since origin/main, and $PR_TITLE if set
 ```
 
@@ -71,5 +72,14 @@ most 100. The PR title becomes the commit on `main`.
   rename one, the branch protection must change too.
 - Nothing in a feed may depend on the time of the request, or the `ETag` changes
   without a reason.
+- The Go version is in `mise.toml`, `go.mod` and the `Dockerfile`. Dependabot
+  updates only the last one. The `container` task fails if that one is older.
+- One released image is three package versions on ghcr. A new platform or
+  attestations change the number that the cleanup job in `release.yml` keeps.
 - An error must reach the client as a 502. Do not turn one into an empty feed, an
   entry or old content.
+
+## Release
+
+Push a tag `vX.Y.Z` on `main`. `release.yml` runs the checks, pushes the image
+and creates the GitHub release.
