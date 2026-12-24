@@ -73,9 +73,12 @@ func TestLoadSettingsErrors(t *testing.T) {
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
-			_, err := LoadSettings()
+			got, err := LoadSettings()
 			if err == nil {
 				t.Fatal("got no error")
+			}
+			if got.FeedsFile != "/config/feeds.yaml" {
+				t.Errorf("FeedsFile = %q, want the default", got.FeedsFile)
 			}
 			for _, want := range tt.want {
 				if !strings.Contains(err.Error(), want) {

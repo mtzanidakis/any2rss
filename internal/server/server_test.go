@@ -26,7 +26,7 @@ func TestHealthz(t *testing.T) {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
 			t.Parallel()
 			rec := httptest.NewRecorder()
-			New().ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, http.NoBody))
+			New(nil, slog.New(slog.DiscardHandler)).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, http.NoBody))
 			if rec.Code != tt.want {
 				t.Errorf("status = %d, want %d", rec.Code, tt.want)
 			}
@@ -138,7 +138,7 @@ func TestRunReportsServeError(t *testing.T) {
 	t.Parallel()
 	ln := listen(t)
 	_ = ln.Close()
-	if err := Run(t.Context(), ln, New(), slog.New(slog.DiscardHandler)); err == nil {
+	if err := Run(t.Context(), ln, http.NotFoundHandler(), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("Run on a closed listener returned nil")
 	}
 }

@@ -20,9 +20,26 @@ const (
 )
 
 // New returns the handler with all the routes of the service.
-func New() http.Handler {
+func New(feeds []Feed, logger *slog.Logger) http.Handler {
+	return newHandler(feeds, logger, time.Now)
+}
+
+func newHandler(feeds []Feed, logger *slog.Logger, now func() time.Time) http.Handler {
+	caches := make(map[string]*feedCache, len(feeds))
+	for _, f := range feeds {
+		caches[f.Config.Name] = &feedCache{Feed: f, logger: logger.With("feed", f.Config.Name), now: now}
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("GET /feeds/{name}", func(w http.ResponseWriter, r *http.Request) {
+		cache, ok := caches[r.PathValue("name")]
+		if !ok {
+			http.Error(w, "there is no feed with this name", http.StatusNotFound)
+			return
+		}
+		cache.ServeHTTP(w, r)
+	})
 	return mux
 }
 

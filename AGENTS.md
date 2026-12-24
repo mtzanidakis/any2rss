@@ -37,7 +37,7 @@ mise run commitlint  # commits since origin/main, and $PR_TITLE if set
   the user, and the full message for the log.
 - `internal/source`: one file per source type. A new type is a new file, a case in
   `New`, and its name and options in `internal/config`.
-- `internal/server`: routes and graceful shutdown.
+- `internal/server`: routes, the cache of built feeds, and graceful shutdown.
 
 ## Conventions
 
@@ -69,3 +69,7 @@ most 100. The PR title becomes the commit on `main`.
   `main` into it.
 - A job name in `ci.yml` or `commits.yml` is a required check on `main`. If you
   rename one, the branch protection must change too.
+- Nothing in a feed may depend on the time of the request, or the `ETag` changes
+  without a reason.
+- An error must reach the client as a 502. Do not turn one into an empty feed, an
+  entry or old content.
