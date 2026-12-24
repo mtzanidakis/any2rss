@@ -128,13 +128,31 @@ func (p *wpPost) entry() (feed.Entry, bool) {
 	}
 	return feed.Entry{
 		ID:        id,
-		Title:     feed.Text{Value: strings.TrimSpace(p.Title.Rendered), HTML: true},
+		Title:     feed.Text{Value: plainText(p.Title.Rendered)},
 		Link:      p.Link,
 		Published: published,
 		Updated:   updated,
 		Summary:   feed.Text{Value: strings.TrimSpace(p.Excerpt.Rendered), HTML: true},
 		Content:   feed.Text{Value: strings.TrimSpace(p.Content.Rendered), HTML: true},
 	}, true
+}
+
+var (
+	// commentRE and tagRE must not be one expression: every tag after a comment
+	// that never ends would then cost a scan of the rest of the title.
+	commentRE = regexp.MustCompile(`(?s)<!--.*?-->`)
+	brRE      = regexp.MustCompile(`(?i)<br\b[^>]*>`)
+	// tagRE needs a letter after the "<", so that "1 < 2" is not a tag.
+	tagRE = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
+)
+
+// plainText turns the HTML of a title into one line of text. Feed readers do not
+// agree on titles with markup: some show the tags and the entities as they are.
+func plainText(s string) string {
+	s = commentRE.ReplaceAllString(s, "")
+	s = brRE.ReplaceAllString(s, " ")
+	s = tagRE.ReplaceAllString(s, "")
+	return strings.Join(strings.Fields(html.UnescapeString(s)), " ")
 }
 
 // categoryFilter resolves the slugs of the configuration and keeps the result

@@ -94,8 +94,10 @@ not only the first. No hot reload.
 - `date_gmt` and `modified_gmt` have no zone and are UTC.
 - Entry id is `guid.rendered`: it survives a change of the slug. Fall back to
   the link if it is empty.
-- Title and content are HTML: write them as `type="html"`. The excerpt is the
+- Content and excerpt are HTML: write them as `type="html"`. The excerpt is the
   `summary`.
+- The title is HTML too, but write it as plain text: drop the tags and decode the
+  entities. Some feed readers show the markup of a title as it is.
 - Featured images come from one batched
   `/media?include=<ids>&_fields=id,source_url,alt_text,mime_type` request and go
   at the top of the content, unless the content already has that image. If this
